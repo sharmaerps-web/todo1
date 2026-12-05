@@ -1,0 +1,14 @@
+{
+  "name": "sharmaerp-backend",
+  "version": "1.0.0",
+  "description": "Backend API and SQLite persistence for SharmaERP Admin Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "test": "node --no-warnings --test test/api.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
