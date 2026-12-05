@@ -18,6 +18,7 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
+// CORS configuration for cross-origin frontend (e.g., GitHub Pages -> Render API)
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
@@ -140,13 +141,12 @@ function createApp({
     const pathname = url.pathname;
     const method = req.method || 'GET';
 
-    if (pathname.startsWith('/api/')) {
-      setCorsHeaders(res);
-      if (method === 'OPTIONS') {
-        res.writeHead(204);
-        res.end();
-        return;
-      }
+    setCorsHeaders(res);
+
+    if (method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
     }
 
     try {
