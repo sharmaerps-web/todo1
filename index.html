@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SharmaERP — Admin Dashboard & User Management</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome for clean icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Toast slide-in animation */
+    @keyframes slideInRight {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    .toast-enter {
+      animation: slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Modal pop animation */
+    @keyframes modalPop {
+      from {
+        transform: scale(0.95);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    .modal-pop {
+      animation: modalPop 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between py-3.5 gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 flex items-center justify-center text-white font-extrabold text-lg shadow-md shadow-indigo-200">
+            S
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-xl font-extrabold tracking-tight text-slate-900">Sharma<span class="text-indigo-600">ERP</span></h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                Admin Panel
+              </span>
+              <span id="api-status-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                <span id="api-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                <span id="api-status-text">Connecting...</span>
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">User Onboarding &amp; Coin Wallet Control</p>
+          </div>
+        </div>
+
+        <!-- Primary Header Actions -->
+        <div class="flex items-center gap-2.5">
+          <button
+            onclick="changeAdminToken()"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            title="Update or re-enter your Admin API token"
+          >
+            <i class="fa-solid fa-key text-xs text-slate-500"></i>
+            <span>Change Token</span>
+          </button>
+          <button
+            onclick="openLedgerModal()"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            <i class="fa-solid fa-clock-rotate-left text-xs text-slate-500"></i>
+            <span>Coin Ledger</span>
+          </button>
+          <button
+            onclick="openLoginModal()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-200 transition cursor-pointer"
+          >
+            <i class="fa-solid fa-user-plus text-xs"></i>
+            <span>Simulate User Login</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Backend Offline Warning Banner -->
+    <div id="backend-error-banner" class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm">
+        <i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5 sm:mt-0"></i>
+        <span>
+          <strong>Backend server unreachable.</strong> Start the SharmaERP API server (<code class="bg-rose-100 px-1.5 py-0.5 rounded text-rose-900">cd backend &amp;&amp; npm start</code>) and retry.
+        </span>
+      </div>
+      <button
+        onclick="initApp()"
+        class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+      >
+        Retry Connection
+      </button>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+      <!-- Total Registered Users -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Registered Users</p>
+          <p id="stat-total-users" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p id="stat-today-users" class="text-xs text-emerald-600 font-medium mt-1 flex items-center gap-1">
+            <i class="fa-solid fa-circle-check text-[10px]"></i> Active in SharmaERP
+          </p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-users"></i>
+        </div>
+      </div>
+
+      <!-- Total Active Coins -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Active Coins</p>
+          <p id="stat-total-coins" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">0</p>
+          <p class="text-xs text-slate-500 font-medium mt-1 flex items-center gap-1">
+            <i class="fa-solid fa-coins text-amber-500 text-[10px]"></i> Combined wallet balance
+          </p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-sack-dollar"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- Users Directory Card -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <!-- Table Header & Search Toolbar -->
+      <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Registered Users &amp; Coin Wallets</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Manage first-time user entries, adjust coins (+ / -), or remove users.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Search Input -->
+          <div class="relative flex-1 sm:flex-initial min-w-[230px] sm:min-w-[270px]">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="search-input"
+              type="text"
+              placeholder="Search by Name or +91 Mobile..."
+              oninput="renderDashboard()"
+              class="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+            />
+          </div>
+
+          <!-- Restore Sample Data Button -->
+          <button
+            onclick="restoreSampleData()"
+            title="Restore sample Indian users"
+            class="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>Reset Demo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-4 sm:px-6">Full Name</th>
+              <th class="py-3.5 px-4">Mobile Number</th>
+              <th class="py-3.5 px-4">Registration Date</th>
+              <th class="py-3.5 px-4">Last Login</th>
+              <th class="py-3.5 px-4">Account Status</th>
+              <th class="py-3.5 px-4">Phone Verification</th>
+              <th class="py-3.5 px-4">Coin Balance</th>
+              <th class="py-3.5 px-4">Manage Coins (+ / -)</th>
+              <th class="py-3.5 px-4 sm:px-6 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body" class="divide-y divide-slate-100 text-sm">
+            <!-- Dynamically populated by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden py-14 px-4 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl mx-auto mb-3">
+          <i class="fa-solid fa-user-slash"></i>
+        </div>
+        <h3 class="text-base font-bold text-slate-800">No users found</h3>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1">
+          Try clearing your search filter or click <span class="font-semibold text-indigo-600">Simulate User Login</span> to register a new first-time user.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/70 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+      <p><span class="font-bold text-slate-700">SharmaERP</span> &copy; 2026 — First-Time Login &amp; Coin Reward System</p>
+      <p>Data persists in <code class="text-indigo-600 font-semibold">SQLite</code> database via SharmaERP REST API</p>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       MODAL 1: FIRST-TIME USER LOGIN SIMULATION MODAL
+  ====================================================================== -->
+  <div id="login-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden modal-pop">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-indigo-600 to-blue-600 p-5 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center font-extrabold text-lg">
+            S
+          </div>
+          <div>
+            <h3 class="font-bold text-base">First-Time App Login</h3>
+            <p class="text-xs text-indigo-100">SharmaERP User Onboarding Screen</p>
+          </div>
+        </div>
+        <button onclick="closeLoginModal()" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form -->
+      <form id="first-login-form" onsubmit="handleFirstTimeLogin(event)" class="p-5 sm:p-6 space-y-4">
+        <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-800 flex items-start gap-2.5">
+          <i class="fa-solid fa-gift text-indigo-600 mt-0.5"></i>
+          <span>New users logging into <strong>SharmaERP</strong> for the first time automatically receive <strong>100 Welcome Coins</strong> and appear immediately on the Admin Dashboard.</span>
+        </div>
+
+        <!-- Full Name Input -->
+        <div>
+          <label for="user-name-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Full Name <span class="text-rose-500">*</span>
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-user text-slate-400 text-sm absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="user-name-input"
+              type="text"
+              required
+              placeholder="e.g., Aarav Sharma"
+              class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
+        <!-- Indian Mobile Number Input (+91) -->
+        <div>
+          <label for="user-mobile-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Mobile Number (India) <span class="text-rose-500">*</span>
+          </label>
+          <div class="flex rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500">
+            <span class="inline-flex items-center gap-1.5 px-3.5 bg-slate-100 text-slate-700 text-sm font-bold border-r border-slate-200 select-none">
+              <span>🇮🇳</span> +91
+            </span>
+            <input
+              id="user-mobile-input"
+              type="tel"
+              inputmode="numeric"
+              maxlength="10"
+              required
+              placeholder="9876543210"
+              oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
+              class="w-full px-3.5 py-2.5 text-sm focus:outline-none tracking-wider font-medium"
+            />
+          </div>
+          <p id="mobile-error-msg" class="hidden text-xs text-rose-600 font-medium mt-1">
+            Please enter a valid 10-digit Indian mobile number (starting with 6–9).
+          </p>
+        </div>
+
+        <!-- Submit & Cancel Buttons -->
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onclick="closeLoginModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-semibold transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            id="login-submit-btn"
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm shadow-indigo-200 transition flex items-center gap-2 cursor-pointer"
+          >
+            <span>Complete First Login</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: CUSTOM COIN ADJUSTMENT MODAL (+ OR - ANY AMOUNT)
+  ====================================================================== -->
+  <div id="coin-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-100 overflow-hidden modal-pop">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Custom Coin Adjustment</h3>
+          <p id="coin-modal-user-label" class="text-xs text-slate-500 mt-0.5">User Name (+91 XXXXX XXXXX)</p>
+        </div>
+        <button onclick="closeCoinModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between bg-amber-50/80 border border-amber-200/70 rounded-xl px-4 py-3">
+          <span class="text-xs font-semibold text-amber-800">Current Balance</span>
+          <span id="coin-modal-current-balance" class="text-base font-extrabold text-amber-600 flex items-center gap-1.5">
+            <i class="fa-solid fa-coins"></i> 0
+          </span>
+        </div>
+
+        <div>
+          <label for="custom-coin-amount" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Enter Coin Amount
+          </label>
+          <input
+            id="custom-coin-amount"
+            type="number"
+            min="1"
+            placeholder="e.g., 25, 100, 500"
+            class="w-full px-4 py-2.5 text-sm font-bold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+          />
+        </div>
+
+        <div>
+          <label for="custom-coin-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Note / Reason <span class="text-slate-400 font-normal">(Optional)</span>
+          </label>
+          <input
+            id="custom-coin-reason"
+            type="text"
+            maxlength="120"
+            placeholder="e.g., Referral bonus or Order redemption"
+            class="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onclick="applyCustomCoins('add')"
+            class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i class="fa-solid fa-plus text-xs"></i> Add Coins
+          </button>
+          <button
+            type="button"
+            onclick="applyCustomCoins('deduct')"
+            class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i class="fa-solid fa-minus text-xs"></i> Deduct Coins
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: DELETE USER CONFIRMATION MODAL
+  ====================================================================== -->
+  <div id="delete-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-100 overflow-hidden modal-pop">
+      <div class="p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto mb-3">
+          <i class="fa-solid fa-trash-can"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900">Delete User Record?</h3>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1.5">
+          Are you sure you want to permanently delete <strong id="delete-modal-user-name" class="text-slate-800">this user</strong> and their mobile number from <strong>SharmaERP</strong>?
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5 mt-6">
+          <button
+            type="button"
+            onclick="closeDeleteModal()"
+            class="py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            id="delete-confirm-btn"
+            type="button"
+            onclick="confirmDeleteUser()"
+            class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          >
+            Yes, Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: COIN LEDGER / TRANSACTION HISTORY MODAL
+  ====================================================================== -->
+  <div id="ledger-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden modal-pop flex flex-col max-h-[85vh]">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="ledger-modal-title" class="font-bold text-base text-slate-900">Coin Transaction Ledger</h3>
+          <p id="ledger-modal-subtitle" class="text-xs text-slate-500 mt-0.5">Recent coin credits &amp; deductions</p>
+        </div>
+        <button onclick="closeLedgerModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="ledger-modal-body" class="p-4 sm:p-5 overflow-y-auto divide-y divide-slate-100 text-sm">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT LOGIC (CONNECTED TO SHARMAERP REST API)
+  ====================================================================== -->
+  <script>
+    const API_BASE = window.location.protocol === 'file:' ? 'https://todo1-l4hk.onrender.com' : '';
+    const ADMIN_TOKEN_STORAGE_KEY = 'sharmaerp_admin_api_token';
+
+    let users = [];
+    let stats = { totalUsers: 0, totalCoins: 0, todayNewUsers: 0 };
+    let selectedCoinUserId = null;
+    let selectedDeleteUserId = null;
+    const busyUserIds = new Set();
+
+    function setConnectionStatus(online) {
+      const badge = document.getElementById('api-status-badge');
+      const dot = document.getElementById('api-status-dot');
+      const text = document.getElementById('api-status-text');
+      const banner = document.getElementById('backend-error-banner');
+
+      if (online) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = 'SQLite API Live';
+        banner.classList.add('hidden');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+        text.textContent = 'Server Offline';
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function sanitizeToken(raw) {
+      const token = String(raw || '').trim();
+      if (!token) return '';
+      // HTTP header values must be printable ASCII; reject invalid characters before fetch() throws.
+      if (!/^[\x21-\x7E]+$/.test(token)) {
+        throw new Error('Admin API token contains invalid characters. Use plain ASCII letters, numbers, or symbols without spaces.');
+      }
+      return token;
+    }
+
+    async function changeAdminToken() {
+      const current = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+      const raw = window.prompt('Enter the Admin API token (configured in backend/.env):', current);
+      if (raw === null) return;
+      try {
+        const nextToken = sanitizeToken(raw);
+        if (!nextToken) {
+          localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+          setConnectionStatus(false);
+          showToast('Admin API token cleared.', 'info');
+          return;
+        }
+        localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, nextToken);
+        const data = await apiRequest('/api/users');
+        users = Array.isArray(data.users) ? data.users : [];
+        stats = data.stats || stats;
+        renderDashboard();
+        showToast('Admin API token updated and connected.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Invalid Admin API token.', 'danger');
+      }
+    }
+
+    async function apiRequest(endpoint, options = {}) {
+      const isPublicEndpoint = endpoint === '/api/health' || endpoint === '/api/registrations';
+      let adminToken = '';
+      if (!isPublicEndpoint) {
+        const storedToken = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+        if (storedToken) {
+          adminToken = sanitizeToken(storedToken);
+        } else {
+          if (options.skipPrompt) {
+            throw new Error('Admin API token is required to access dashboard data.');
+          }
+          adminToken = sanitizeToken(window.prompt('Enter the Admin API token configured on the backend:'));
+          if (!adminToken) throw new Error('Admin API token is required to access dashboard data.');
+          localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, adminToken);
+        }
+      }
+
+      const send = (token) => fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-Admin-Token': token } : {}),
+          ...(options.headers || {})
+        }
+      });
+      let response = await send(adminToken);
+      if (response.status === 401 && !isPublicEndpoint) {
+        localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+        if (options.skipPrompt) {
+          throw new Error('Admin authentication required.');
+        }
+        adminToken = sanitizeToken(window.prompt('Admin token was rejected. Enter the current Admin API token:'));
+        if (!adminToken) throw new Error('Admin authentication required.');
+        localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, adminToken);
+        response = await send(adminToken);
+      }
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || `Request failed (${response.status})`);
+      }
+
+      setConnectionStatus(true);
+      return data;
+    }
+
+    // Boot application by fetching users and stats from backend
+    async function initApp() {
+      try {
+        const data = await apiRequest('/api/users');
+        users = Array.isArray(data.users) ? data.users : [];
+        stats = data.stats || {
+          totalUsers: users.length,
+          totalCoins: users.reduce((sum, u) => sum + (Number(u.coins) || 0), 0),
+          todayNewUsers: 0
+        };
+        renderDashboard();
+      } catch (err) {
+        console.error('Failed to connect to SharmaERP API:', err);
+        setConnectionStatus(false);
+        renderDashboard();
+        showToast(err.message || 'Could not reach SharmaERP backend server.', 'danger');
+      }
+
+      // Pick up first-time logins reported by the SharmaERP app while this
+      // dashboard is open. The mobile number remains the backend's unique key.
+      window.setInterval(async () => {
+        if (document.hidden || !localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY)) return;
+        try {
+          const data = await apiRequest('/api/users', { skipPrompt: true });
+          users = Array.isArray(data.users) ? data.users : [];
+          stats = data.stats || stats;
+          renderDashboard();
+        } catch (err) {
+          // Keep the current dashboard visible during a temporary API outage.
+          console.warn('Dashboard refresh failed:', err);
+        }
+      }, 5000);
+    }
+
+    // Restore demo users via backend
+    async function restoreSampleData() {
+      try {
+        const data = await apiRequest('/api/demo/reset', { method: 'POST' });
+        users = data.users || [];
+        stats = data.stats || stats;
+        renderDashboard();
+        showToast('Demo users restored in SharmaERP database.', 'info');
+      } catch (err) {
+        showToast(err.message || 'Failed to restore demo data.', 'danger');
+      }
+    }
+
+    // Format 10-digit Indian number into +91 XXXXX XXXXX
+    function formatIndianMobile(digits) {
+      const clean = String(digits).replace(/\D/g, '').slice(0, 10);
+      if (clean.length !== 10) return `+91 ${clean}`;
+      return `+91 ${clean.slice(0, 5)} ${clean.slice(5)}`;
+    }
+
+    // Extract 1-2 uppercase initials for user avatar
+    function getInitials(name) {
+      const parts = name.trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    // Format ISO timestamp into readable Indian date & time
+    function formatLoginDateTime(isoString) {
+      const date = new Date(isoString);
+      return date.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    }
+
+    // Check if an ISO date is today
+    function isToday(isoString) {
+      const d = new Date(isoString);
+      const today = new Date();
+      return (
+        d.getDate() === today.getDate() &&
+        d.getMonth() === today.getMonth() &&
+        d.getFullYear() === today.getFullYear()
+      );
+    }
+
+    // Update top summary KPI cards
+    function updateStats() {
+      const totalUsers = Number(stats.totalUsers ?? users.length);
+      const totalCoins = Number(
+        stats.totalCoins ?? users.reduce((sum, u) => sum + (Number(u.coins) || 0), 0)
+      );
+      const todayNew = Number(stats.todayNewUsers ?? 0);
+
+      document.getElementById('stat-total-users').textContent = totalUsers.toLocaleString('en-IN');
+      document.getElementById('stat-total-coins').textContent = totalCoins.toLocaleString('en-IN');
+      document.getElementById('stat-today-users').innerHTML =
+        todayNew > 0
+          ? `<i class="fa-solid fa-circle-check text-[10px]"></i> ${todayNew} joined today`
+          : `<i class="fa-solid fa-circle-check text-[10px]"></i> Active in SharmaERP`;
+    }
+
+    // Render Users Table & Empty States
+    function renderDashboard() {
+      updateStats();
+
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const tbody = document.getElementById('users-table-body');
+      const emptyState = document.getElementById('empty-state');
+
+      let queryDigits = query.replace(/\D/g, '');
+      if (queryDigits.length > 10 && queryDigits.startsWith('91')) {
+        queryDigits = queryDigits.slice(2);
+      }
+
+      const filteredUsers = users.filter((user) => {
+        if (!query) return true;
+        const nameMatch = String(user.fullName || user.name || user.businessName).toLowerCase().includes(query);
+        const mobileMatch =
+          (queryDigits.length > 0 && user.mobile.includes(queryDigits)) ||
+          formatIndianMobile(user.mobile).toLowerCase().includes(query);
+        return nameMatch || mobileMatch;
+      });
+
+      if (filteredUsers.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = filteredUsers
+        .map((user) => {
+          const fullName = user.fullName || user.name || user.businessName;
+          const initials = getInitials(fullName);
+          const formattedMobile = formatIndianMobile(user.mobile);
+          const formattedTime = formatLoginDateTime(user.registrationDate || user.firstLoginISO);
+          const formattedLastLogin = formatLoginDateTime(user.lastLogin || user.lastLoginISO);
+          const accountStatus = user.accountStatus || 'active';
+          const statusStyle = accountStatus === 'active'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-slate-100 text-slate-600 border-slate-200';
+          const verificationLabel = user.phoneVerified ? 'Verified' : 'Not verified';
+          const verificationStyle = user.phoneVerified
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-amber-50 text-amber-700 border-amber-200';
+          const isBusy = busyUserIds.has(user.id);
+          const todayBadge = isToday(user.registrationDate || user.firstLoginISO)
+            ? `<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">NEW</span>`
+            : '';
+          const loginMeta =
+            user.loginCount && user.loginCount > 1
+              ? `<span class="text-[11px] text-slate-400">&bull; ${user.loginCount} logins</span>`
+              : '';
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition group">
+              <!-- Name & Avatar -->
+              <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                    ${escapeHTML(initials)}
+                  </div>
+                  <div>
+                    <div class="font-bold text-slate-900 flex items-center">
+                      <span>${escapeHTML(fullName)}</span>
+                      ${todayBadge}
+                    </div>
+                    <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+                      <span>ID: ${escapeHTML(user.id)}</span>
+                      ${loginMeta}
+                    </div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Mobile Number -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 bg-slate-100/80 px-2.5 py-1 rounded-lg text-xs">
+                  <i class="fa-solid fa-phone text-slate-400 text-[10px]"></i>
+                  ${escapeHTML(formattedMobile)}
+                </span>
+              </td>
+
+              <!-- Registration Date -->
+              <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500">
+                <i class="fa-regular fa-clock mr-1 text-slate-400"></i>
+                ${escapeHTML(formattedTime)}
+              </td>
+
+              <!-- Last Login -->
+              <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500">
+                <i class="fa-solid fa-arrow-right-to-bracket mr-1 text-slate-400"></i>
+                ${escapeHTML(formattedLastLogin)}
+              </td>
+
+              <!-- Account Status -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <span class="inline-flex px-2.5 py-1 rounded-full border text-xs font-semibold ${statusStyle}">
+                  ${escapeHTML(accountStatus)}
+                </span>
+              </td>
+
+              <!-- Phone Verification Status -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <span class="inline-flex px-2.5 py-1 rounded-full border text-xs font-semibold ${verificationStyle}">
+                  ${escapeHTML(verificationLabel)}
+                </span>
+              </td>
+
+              <!-- Current Coin Balance -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-50 text-amber-700 border border-amber-200/80 shadow-sm">
+                  <i class="fa-solid fa-coins text-amber-500"></i>
+                  <span>${Number(user.coins).toLocaleString('en-IN')}</span>
+                </span>
+              </td>
+
+              <!-- Coin Controls (-50, -10, +10, +50, Custom) -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <div class="flex items-center gap-1.5 ${isBusy ? 'opacity-60 pointer-events-none' : ''}">
+                  <button
+                    onclick="adjustCoins('${escapeHTML(user.id)}', -50)"
+                    title="Deduct 50 Coins"
+                    class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/70 text-xs font-bold transition cursor-pointer"
+                  >-50</button>
+                  <button
+                    onclick="adjustCoins('${escapeHTML(user.id)}', -10)"
+                    title="Deduct 10 Coins"
+                    class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/70 text-xs font-bold transition cursor-pointer"
+                  >-10</button>
+                  <button
+                    onclick="adjustCoins('${escapeHTML(user.id)}', 10)"
+                    title="Add 10 Coins"
+                    class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-xs font-bold transition cursor-pointer"
+                  >+10</button>
+                  <button
+                    onclick="adjustCoins('${escapeHTML(user.id)}', 50)"
+                    title="Add 50 Coins"
+                    class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-xs font-bold transition cursor-pointer"
+                  >+50</button>
+                  <button
+                    onclick="openCoinModal('${escapeHTML(user.id)}')"
+                    title="Add or Deduct Custom Coins"
+                    class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                  >
+                    <i class="fa-solid fa-sliders text-[10px]"></i>
+                    <span>Custom</span>
+                  </button>
+                </div>
+              </td>
+
+              <!-- Actions: History & Delete -->
+              <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button
+                    onclick="openLedgerModal('${escapeHTML(user.id)}')"
+                    title="View User Coin Ledger"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <i class="fa-solid fa-receipt"></i>
+                    <span class="hidden xl:inline">Ledger</span>
+                  </button>
+                  <button
+                    onclick="openDeleteModal('${escapeHTML(user.id)}')"
+                    title="Delete User Name & Mobile"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span class="hidden lg:inline">Delete</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // FIRST-TIME USER LOGIN MODAL HANDLERS
+    // =========================================================================
+    function openLoginModal() {
+      const modal = document.getElementById('login-modal');
+      document.getElementById('first-login-form').reset();
+      document.getElementById('mobile-error-msg').classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('user-name-input').focus(), 50);
+    }
+
+    function closeLoginModal() {
+      const modal = document.getElementById('login-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleFirstTimeLogin(event) {
+      event.preventDefault();
+
+      const nameInput = document.getElementById('user-name-input');
+      const mobileInput = document.getElementById('user-mobile-input');
+      const errorEl = document.getElementById('mobile-error-msg');
+      const submitBtn = document.getElementById('login-submit-btn');
+
+      const fullName = nameInput.value.trim();
+      const mobileDigits = mobileInput.value.replace(/\D/g, '');
+
+      // Validate 10-digit Indian mobile number (starts with 6-9)
+      if (!/^[6-9]\d{9}$/.test(mobileDigits)) {
+        errorEl.textContent = 'Please enter a valid 10-digit Indian mobile number (starting with 6–9).';
+        errorEl.classList.remove('hidden');
+        mobileInput.focus();
+        return;
+      }
+
+      errorEl.classList.add('hidden');
+      submitBtn.disabled = true;
+
+      try {
+        const result = await apiRequest('/api/registrations', {
+          method: 'POST',
+          body: JSON.stringify({ fullName, mobile: mobileDigits })
+        });
+
+        if (result.stats) stats = result.stats;
+
+        if (result.isNewUser) {
+          users.unshift(result.user);
+          renderDashboard();
+          closeLoginModal();
+          showToast(
+            `Welcome ${result.user.name}! Added to SharmaERP with +${result.welcomeCoins} Welcome Coins.`,
+            'success'
+          );
+        } else {
+          const idx = users.findIndex((u) => u.id === result.user.id);
+          if (idx !== -1) users[idx] = result.user;
+          else users.unshift(result.user);
+          renderDashboard();
+          closeLoginModal();
+          showToast(
+            `${result.user.name} (${formatIndianMobile(result.user.mobile)}) is already registered — login #${result.user.loginCount} recorded.`,
+            'info'
+          );
+        }
+      } catch (err) {
+        errorEl.textContent = err.message || 'Unable to complete login.';
+        errorEl.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // COIN ADJUSTMENT (+ / -) HANDLERS
+    // =========================================================================
+    async function adjustCoins(userId, delta, reason = '') {
+      const user = users.find((u) => u.id === userId);
+      if (!user || busyUserIds.has(userId)) return;
+
+      const currentCoins = Number(user.coins) || 0;
+      if (delta < 0 && currentCoins + delta < 0) {
+        showToast(`Cannot deduct ${Math.abs(delta)} coins — ${user.name} only has ${currentCoins} coins.`, 'warning');
+        return;
+      }
+
+      busyUserIds.add(userId);
+      renderDashboard();
+
+      try {
+        const result = await apiRequest(`/api/users/${encodeURIComponent(userId)}/coins`, {
+          method: 'PATCH',
+          body: JSON.stringify({ delta, reason })
+        });
+
+        const idx = users.findIndex((u) => u.id === userId);
+        if (idx !== -1 && result.user) {
+          users[idx] = result.user;
+        }
+        if (result.stats) {
+          stats = result.stats;
+        }
+
+        const updatedCoins = result.user ? result.user.coins : currentCoins + delta;
+        const actionText = delta > 0 ? `Added +${delta} coins to` : `Deducted ${Math.abs(delta)} coins from`;
+        showToast(`${actionText} ${user.name} (New Balance: ${updatedCoins}).`, delta > 0 ? 'success' : 'info');
+      } catch (err) {
+        showToast(err.message || 'Failed to update coins.', 'warning');
+      } finally {
+        busyUserIds.delete(userId);
+        renderDashboard();
+      }
+    }
+
+    function openCoinModal(userId) {
+      const user = users.find((u) => u.id === userId);
+      if (!user) return;
+
+      selectedCoinUserId = userId;
+      document.getElementById('coin-modal-user-label').textContent = `${user.name} (${formatIndianMobile(user.mobile)})`;
+      document.getElementById('coin-modal-current-balance').innerHTML = `<i class="fa-solid fa-coins"></i> ${Number(user.coins).toLocaleString('en-IN')}`;
+      document.getElementById('custom-coin-amount').value = '';
+      document.getElementById('custom-coin-reason').value = '';
+
+      const modal = document.getElementById('coin-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('custom-coin-amount').focus(), 50);
+    }
+
+    function closeCoinModal() {
+      selectedCoinUserId = null;
+      const modal = document.getElementById('coin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function applyCustomCoins(mode) {
+      if (!selectedCoinUserId) return;
+      const amountVal = parseInt(document.getElementById('custom-coin-amount').value, 10);
+      const reasonVal = document.getElementById('custom-coin-reason').value.trim();
+
+      if (isNaN(amountVal) || amountVal <= 0) {
+        showToast('Please enter a valid positive coin amount.', 'warning');
+        return;
+      }
+
+      const delta = mode === 'add' ? amountVal : -amountVal;
+      const targetUserId = selectedCoinUserId;
+      closeCoinModal();
+      adjustCoins(targetUserId, delta, reasonVal);
+    }
+
+    // =========================================================================
+    // DELETE USER MODAL HANDLERS
+    // =========================================================================
+    function openDeleteModal(userId) {
+      const user = users.find((u) => u.id === userId);
+      if (!user) return;
+
+      selectedDeleteUserId = userId;
+      document.getElementById('delete-modal-user-name').textContent = `${user.name} (${formatIndianMobile(user.mobile)})`;
+
+      const modal = document.getElementById('delete-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDeleteModal() {
+      selectedDeleteUserId = null;
+      const modal = document.getElementById('delete-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function confirmDeleteUser() {
+      if (!selectedDeleteUserId) return;
+      const targetId = selectedDeleteUserId;
+      const confirmBtn = document.getElementById('delete-confirm-btn');
+      confirmBtn.disabled = true;
+
+      try {
+        const result = await apiRequest(`/api/users/${encodeURIComponent(targetId)}`, {
+          method: 'DELETE'
+        });
+
+        users = users.filter((u) => u.id !== targetId);
+        if (result.stats) stats = result.stats;
+        renderDashboard();
+        closeDeleteModal();
+
+        const removed = result.deleted;
+        showToast(
+          `Deleted ${removed.name} (${formatIndianMobile(removed.mobile)}) from SharmaERP.`,
+          'danger'
+        );
+      } catch (err) {
+        showToast(err.message || 'Failed to delete user.', 'danger');
+      } finally {
+        confirmBtn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // COIN LEDGER MODAL HANDLERS
+    // =========================================================================
+    async function openLedgerModal(userId = null) {
+      const modal = document.getElementById('ledger-modal');
+      const titleEl = document.getElementById('ledger-modal-title');
+      const subtitleEl = document.getElementById('ledger-modal-subtitle');
+      const bodyEl = document.getElementById('ledger-modal-body');
+
+      titleEl.textContent = userId ? 'User Coin Ledger' : 'Global Coin Ledger';
+      subtitleEl.textContent = 'Loading transactions...';
+      bodyEl.innerHTML = `
+        <div class="py-10 text-center text-xs text-slate-400">
+          <i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Fetching ledger from SQLite...
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      try {
+        const endpoint = userId
+          ? `/api/users/${encodeURIComponent(userId)}/transactions`
+          : '/api/transactions?limit=50';
+        const data = await apiRequest(endpoint);
+
+        if (userId && data.user) {
+          subtitleEl.textContent = `${data.user.name} (${formatIndianMobile(data.user.mobile)}) — Balance: ${data.user.coins.toLocaleString('en-IN')} coins`;
+        } else {
+          subtitleEl.textContent = 'Most recent 50 coin movements across SharmaERP';
+        }
+
+        const txs = data.transactions || [];
+        if (txs.length === 0) {
+          bodyEl.innerHTML = `
+            <div class="py-10 text-center text-xs text-slate-500">
+              No coin transactions recorded yet.
+            </div>
+          `;
+          return;
+        }
+
+        bodyEl.innerHTML = txs
+          .map((tx) => {
+            const isCredit = tx.delta > 0;
+            const sign = isCredit ? `+${tx.delta}` : `${tx.delta}`;
+            const badgeClass = isCredit
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-rose-50 text-rose-700 border-rose-200';
+
+            return `
+              <div class="py-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-semibold text-slate-800 truncate">
+                    ${escapeHTML(tx.reason)}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                    <span class="font-medium text-slate-600">${escapeHTML(tx.userName)}</span>
+                    <span>&bull;</span>
+                    <span>${escapeHTML(formatLoginDateTime(tx.createdAt))}</span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${badgeClass}">
+                    ${escapeHTML(sign)}
+                  </span>
+                  <div class="text-[11px] text-slate-400 mt-0.5">
+                    Bal: ${Number(tx.balanceAfter).toLocaleString('en-IN')}
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      } catch (err) {
+        subtitleEl.textContent = 'Could not load transactions';
+        bodyEl.innerHTML = `
+          <div class="py-10 text-center text-xs text-rose-600">
+            ${escapeHTML(err.message || 'Error loading ledger')}
+          </div>
+        `;
+      }
+    }
+
+    function closeLedgerModal() {
+      const modal = document.getElementById('ledger-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // TOAST NOTIFICATION SYSTEM
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: {
+          bg: 'bg-slate-900 text-white border-emerald-500/40',
+          icon: 'fa-circle-check text-emerald-400'
+        },
+        info: {
+          bg: 'bg-slate-900 text-white border-indigo-500/40',
+          icon: 'fa-circle-info text-indigo-400'
+        },
+        warning: {
+          bg: 'bg-slate-900 text-white border-amber-500/40',
+          icon: 'fa-triangle-exclamation text-amber-400'
+        },
+        danger: {
+          bg: 'bg-slate-900 text-white border-rose-500/40',
+          icon: 'fa-trash-can text-rose-400'
+        }
+      };
+
+      const cfg = styles[type] || styles.success;
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium toast-enter ${cfg.bg}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${cfg.icon} text-base shrink-0"></i>
+        <span class="flex-1 leading-snug">${escapeHTML(message)}</span>
+      `;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(16px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    // Basic XSS protection helper
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Close modals when pressing Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLoginModal();
+        closeCoinModal();
+        closeDeleteModal();
+        closeLedgerModal();
+      }
+    });
+
+    // Boot application on window load
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
