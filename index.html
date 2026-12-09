@@ -717,7 +717,7 @@
           const statusStyle = accountStatus === 'active'
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
             : 'bg-slate-100 text-slate-600 border-slate-200';
-          const verificationStatus = user.phoneVerificationStatus || (user.phoneVerified ? 'Verified' : 'Not verified');
+          const verificationStatus = getPhoneVerificationOverride(user.id) || user.phoneVerificationStatus || (user.phoneVerified ? 'Verified' : 'Not verified');
           const verificationStyleMap = {
             'Verified': 'bg-emerald-50 text-emerald-700 border-emerald-200',
             'Partial verified': 'bg-sky-50 text-sky-700 border-sky-200',
@@ -942,11 +942,35 @@
     // =========================================================================
     // COIN ADJUSTMENT (+ / -) HANDLERS
     // =========================================================================
+    const PHONE_VERIFICATION_STORAGE_KEY = 'sharmaerp_phone_verification_status';
+
+    function getPhoneVerificationOverride(userId) {
+      try {
+        const raw = localStorage.getItem(PHONE_VERIFICATION_STORAGE_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        return map[userId] || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function setPhoneVerificationOverride(userId, status) {
+      try {
+        const raw = localStorage.getItem(PHONE_VERIFICATION_STORAGE_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        map[userId] = status;
+        localStorage.setItem(PHONE_VERIFICATION_STORAGE_KEY, JSON.stringify(map));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     function updatePhoneVerification(userId, newStatus) {
       const user = users.find((u) => u.id === userId);
       if (!user) return;
       user.phoneVerificationStatus = newStatus;
       user.phoneVerified = newStatus === 'Verified';
+      setPhoneVerificationOverride(userId, newStatus);
       renderDashboard();
       const toastType = newStatus === 'Verified' ? 'success' : newStatus === 'Need to delete' ? 'danger' : 'info';
       showToast(`Phone verification for ${user.fullName || user.name || 'user'} set to "${newStatus}".`, toastType);
