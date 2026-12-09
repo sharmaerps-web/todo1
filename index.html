@@ -717,10 +717,14 @@
           const statusStyle = accountStatus === 'active'
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
             : 'bg-slate-100 text-slate-600 border-slate-200';
-          const verificationLabel = user.phoneVerified ? 'Verified' : 'Not verified';
-          const verificationStyle = user.phoneVerified
-            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            : 'bg-amber-50 text-amber-700 border-amber-200';
+          const verificationStatus = user.phoneVerificationStatus || (user.phoneVerified ? 'Verified' : 'Not verified');
+          const verificationStyleMap = {
+            'Verified': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            'Partial verified': 'bg-sky-50 text-sky-700 border-sky-200',
+            'Not verified': 'bg-amber-50 text-amber-700 border-amber-200',
+            'Need to delete': 'bg-rose-50 text-rose-700 border-rose-200'
+          };
+          const verificationStyle = verificationStyleMap[verificationStatus] || verificationStyleMap['Not verified'];
           const isBusy = busyUserIds.has(user.id);
           const todayBadge = isToday(user.registrationDate || user.firstLoginISO)
             ? `<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">NEW</span>`
@@ -780,9 +784,15 @@
 
               <!-- Phone Verification Status -->
               <td class="py-3.5 px-4 whitespace-nowrap">
-                <span class="inline-flex px-2.5 py-1 rounded-full border text-xs font-semibold ${verificationStyle}">
-                  ${escapeHTML(verificationLabel)}
-                </span>
+                <select
+                  onchange="updatePhoneVerification('${escapeHTML(user.id)}', this.value)"
+                  class="px-2.5 py-1 rounded-full border text-xs font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${verificationStyle}"
+                >
+                  <option value="Verified" ${verificationStatus === 'Verified' ? 'selected' : ''}>Verified</option>
+                  <option value="Partial verified" ${verificationStatus === 'Partial verified' ? 'selected' : ''}>Partial verified</option>
+                  <option value="Not verified" ${verificationStatus === 'Not verified' ? 'selected' : ''}>Not verified</option>
+                  <option value="Need to delete" ${verificationStatus === 'Need to delete' ? 'selected' : ''}>Need to delete</option>
+                </select>
               </td>
 
               <!-- Current Coin Balance -->
@@ -932,6 +942,16 @@
     // =========================================================================
     // COIN ADJUSTMENT (+ / -) HANDLERS
     // =========================================================================
+    function updatePhoneVerification(userId, newStatus) {
+      const user = users.find((u) => u.id === userId);
+      if (!user) return;
+      user.phoneVerificationStatus = newStatus;
+      user.phoneVerified = newStatus === 'Verified';
+      renderDashboard();
+      const toastType = newStatus === 'Verified' ? 'success' : newStatus === 'Need to delete' ? 'danger' : 'info';
+      showToast(`Phone verification for ${user.fullName || user.name || 'user'} set to "${newStatus}".`, toastType);
+    }
+
     async function adjustCoins(userId, delta, reason = '') {
       const user = users.find((u) => u.id === userId);
       if (!user || busyUserIds.has(userId)) return;
