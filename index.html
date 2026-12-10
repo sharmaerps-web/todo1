@@ -461,7 +461,60 @@
     const API_BASE = 'https://todo1-l4hk.onrender.com';
     const ADMIN_TOKEN_STORAGE_KEY = 'sharmaerp_admin_api_token';
 
-    let users = [];
+    const USERS_CACHE_STORAGE_KEY = 'sharmaerp_saved_users_cache';
+    const DELETED_USERS_STORAGE_KEY = 'sharmaerp_deleted_user_ids';
+
+    function getDeletedUserIds() {
+      try {
+        const raw = localStorage.getItem(DELETED_USERS_STORAGE_KEY);
+        return new Set(raw ? JSON.parse(raw) : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function getCachedUsers() {
+      try {
+        const raw = localStorage.getItem(USERS_CACHE_STORAGE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        const deleted = getDeletedUserIds();
+        return Array.isArray(list) ? list.filter((u) => u && u.id && !deleted.has(u.id)) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function mergeAndPersistUsers(apiUsers) {
+      const deleted = getDeletedUserIds();
+      const map = new Map();
+      for (const u of getCachedUsers()) {
+        if (u && u.id && !deleted.has(u.id)) map.set(u.id, u);
+      }
+      for (const u of (Array.isArray(apiUsers) ? apiUsers : [])) {
+        if (u && u.id && !deleted.has(u.id)) map.set(u.id, u);
+      }
+      const merged = Array.from(map.values());
+      try {
+        localStorage.setItem(USERS_CACHE_STORAGE_KEY, JSON.stringify(merged));
+      } catch {
+        // Ignore storage errors
+      }
+      return merged;
+    }
+
+    function removePersistedUser(userId) {
+      try {
+        const deleted = getDeletedUserIds();
+        deleted.add(userId);
+        localStorage.setItem(DELETED_USERS_STORAGE_KEY, JSON.stringify(Array.from(deleted)));
+        const remaining = getCachedUsers().filter((u) => u.id !== userId);
+        localStorage.setItem(USERS_CACHE_STORAGE_KEY, JSON.stringify(remaining));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    let users = getCachedUsers();
     let stats = { totalUsers: 0, totalCoins: 0, todayNewUsers: 0 };
     let selectedCoinUserId = null;
     let selectedDeleteUserId = null;
@@ -510,7 +563,7 @@
         }
         localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, nextToken);
         const data = await apiRequest('/api/users');
-        users = Array.isArray(data.users) ? data.users : [];
+        users = mergeAndPersistUsers(data.users);
         stats = data.stats || stats;
         renderDashboard();
         showToast('Admin API token updated and connected.', 'success');
@@ -569,7 +622,7 @@
     async function initApp() {
       try {
         const data = await apiRequest('/api/users');
-        users = Array.isArray(data.users) ? data.users : [];
+        users = mergeAndPersistUsers(data.users);
         stats = data.stats || {
           totalUsers: users.length,
           totalCoins: users.reduce((sum, u) => sum + (Number(u.coins) || 0), 0),
@@ -589,7 +642,7 @@
         if (document.hidden || !localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY)) return;
         try {
           const data = await apiRequest('/api/users', { skipPrompt: true });
-          users = Array.isArray(data.users) ? data.users : [];
+          users = mergeAndPersistUsers(data.users);
           stats = data.stats || stats;
           renderDashboard();
         } catch (err) {
@@ -603,7 +656,7 @@
     async function restoreSampleData() {
       try {
         const data = await apiRequest('/api/demo/reset', { method: 'POST' });
-        users = data.users || [];
+        users = mergeAndPersistUsers(data.users);
         stats = data.stats || stats;
         renderDashboard();
         showToast('Demo users restored in SharmaERP database.', 'info');
@@ -1076,6 +1129,7 @@
           method: 'DELETE'
         });
 
+        removePersistedUser(targetId);
         users = users.filter((u) => u.id !== targetId);
         if (result.stats) stats = result.stats;
         renderDashboard();
