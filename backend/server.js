@@ -102,6 +102,20 @@ function createApp({
 } = {}) {
   const store = createDatabase(dbPath);
   const registrationAttempts = new Map();
+  const coinSubscribers = new Map();
+
+  function broadcastCoinUpdate(mobile, payload) {
+    const subs = coinSubscribers.get(mobile);
+    if (!subs || subs.size === 0) return;
+    const message = `event: coin_update\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const clientRes of subs) {
+      try {
+        clientRes.write(message);
+      } catch (_) {
+        subs.delete(clientRes);
+      }
+    }
+  }
 
   function authorizeAdmin(req, res) {
     if (!adminToken) {
@@ -177,6 +191,91 @@ function createApp({
         return;
       }
 
+      // Public user coin balance: GET /api/coins?mobile=...
+      if (method === 'GET' && pathname === '/api/coins') {
+        const mobile = url.searchParams.get('mobile') || '';
+        const info = store.getCoinsByMobile(mobile);
+        sendJson(res, 200, info);
+        return;
+      }
+
+      // Real-time SSE stream for user coin updates: GET /api/coins/stream?mobile=...
+      if (method === 'GET' && pathname === '/api/coins/stream') {
+        const mobile = url.searchParams.get('mobile') || '';
+        const info = store.getCoinsByMobile(mobile);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+        res.write(`event: coin_update\ndata: ${JSON.stringify({ mobile: info.mobile, coins: info.coins })}\n\n`);
+
+        let subs = coinSubscribers.get(info.mobile);
+        if (!subs) {
+          subs = new Set();
+          coinSubscribers.set(info.mobile, subs);
+        }
+        subs.add(res);
+
+        const keepAlive = setInterval(() => {
+          try {
+            res.write(': keepalive\n\n');
+          } catch (_) {
+            clearInterval(keepAlive);
+          }
+        }, 25000);
+
+        req.on('close', () => {
+          clearInterval(keepAlive);
+          subs.delete(res);
+          if (subs.size === 0) {
+            coinSubscribers.delete(info.mobile);
+          }
+        });
+        return;
+      }
+
+      // Public user coin spend: POST /api/coins/spend
+      if (method === 'POST' && pathname === '/api/coins/spend') {
+        const body = await readJsonBody(req);
+        const amount = body && body.amount !== undefined ? Number(body.amount) : 1;
+        if (!Number.isInteger(amount) || amount <= 0) {
+          throw new ValidationError('Spend amount must be a positive integer.');
+        }
+        const reason = (body && body.reason) || 'Invoice Created';
+        const result = store.adjustCoinsByMobile(body && body.mobile, -amount, reason);
+        const payload = {
+          mobile: result.user.mobile,
+          coins: result.user.coins,
+          delta: result.transaction.delta,
+          reason: result.transaction.reason
+        };
+        broadcastCoinUpdate(result.user.mobile, payload);
+        sendJson(res, 200, payload);
+        return;
+      }
+
+      // Public user coin credit: POST /api/coins/credit
+      if (method === 'POST' && pathname === '/api/coins/credit') {
+        const body = await readJsonBody(req);
+        const amount = Number(body && body.amount);
+        if (!Number.isInteger(amount) || amount <= 0) {
+          throw new ValidationError('Credit amount must be a positive integer.');
+        }
+        const reason = (body && body.reason) || 'Coin Credit';
+        const result = store.adjustCoinsByMobile(body && body.mobile, amount, reason);
+        const payload = {
+          mobile: result.user.mobile,
+          coins: result.user.coins,
+          delta: result.transaction.delta,
+          reason: result.transaction.reason
+        };
+        broadcastCoinUpdate(result.user.mobile, payload);
+        sendJson(res, 200, payload);
+        return;
+      }
+
       // All remaining API endpoints are admin-only.
       if (pathname.startsWith('/api/') && !authorizeAdmin(req, res)) return;
 
@@ -206,6 +305,12 @@ function createApp({
         const userId = decodeURIComponent(coinsMatch[1]);
         const body = await readJsonBody(req);
         const result = store.adjustCoins(userId, body.delta, body.reason);
+        broadcastCoinUpdate(result.user.mobile, {
+          mobile: result.user.mobile,
+          coins: result.user.coins,
+          delta: result.transaction.delta,
+          reason: result.transaction.reason
+        });
         sendJson(res, 200, result);
         return;
       }
@@ -250,6 +355,16 @@ function createApp({
   });
 
   server.on('close', () => {
+    for (const subs of coinSubscribers.values()) {
+      for (const clientRes of subs) {
+        try {
+          clientRes.end();
+        } catch (_) {
+          // ignore
+        }
+      }
+    }
+    coinSubscribers.clear();
     store.close();
   });
 

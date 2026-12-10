@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 
-const DEFAULT_WELCOME_COINS = 100;
+const DEFAULT_WELCOME_COINS = 1000;
 const DEFAULT_DB_PATH = path.join(__dirname, 'data', 'sharmaerp.db');
 
 class ValidationError extends Error {
@@ -437,6 +437,28 @@ function createDatabase(dbPath = DEFAULT_DB_PATH) {
     });
   }
 
+  function getCoinsByMobile(rawMobile) {
+    const mobile = normalizeIndianMobile(rawMobile);
+    if (!mobile) {
+      throw new ValidationError('Valid 10-digit Indian mobile number is required.');
+    }
+    const existing = db.prepare(`SELECT id, name, mobile, coins FROM users WHERE mobile = ?`).get(mobile);
+    if (!existing) {
+      throw new NotFoundError('User not found.');
+    }
+    return {
+      userId: existing.id,
+      name: existing.name,
+      mobile: existing.mobile,
+      coins: Number(existing.coins)
+    };
+  }
+
+  function adjustCoinsByMobile(rawMobile, delta, reason) {
+    const { userId } = getCoinsByMobile(rawMobile);
+    return adjustCoins(userId, delta, reason);
+  }
+
   function deleteUser(userId) {
     return runInTransaction(() => {
       const existing = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
@@ -504,6 +526,8 @@ function createDatabase(dbPath = DEFAULT_DB_PATH) {
     loginUser: registerUser,
     registerUser,
     adjustCoins,
+    getCoinsByMobile,
+    adjustCoinsByMobile,
     deleteUser,
     listTransactions,
     resetDemoData,

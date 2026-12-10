@@ -51,8 +51,8 @@ describe('SharmaERP Backend API', () => {
     assert.equal(firstRes.status, 201);
     const first = await firstRes.json();
     assert.equal(first.isNewUser, true);
-    assert.equal(first.welcomeCoins, 100);
-    assert.equal(first.user.coins, 100);
+    assert.equal(first.welcomeCoins, 1000);
+    assert.equal(first.user.coins, 1000);
     assert.equal(first.user.loginCount, 1);
     assert.equal(first.user.fullName, 'Aarav Patel');
     assert.equal(first.user.phoneVerified, false);
@@ -60,7 +60,7 @@ describe('SharmaERP Backend API', () => {
     assert.ok(first.user.registrationDate);
     assert.ok(first.user.lastLogin);
     assert.equal(first.stats.totalUsers, 4);
-    assert.equal(first.stats.totalCoins, 600);
+    assert.equal(first.stats.totalCoins, 1500);
 
     const repeatRes = await fetch(`${baseUrl}/api/registrations`, {
       method: 'POST',
@@ -70,7 +70,7 @@ describe('SharmaERP Backend API', () => {
     assert.equal(repeatRes.status, 200);
     const repeat = await repeatRes.json();
     assert.equal(repeat.isNewUser, false);
-    assert.equal(repeat.user.coins, 100);
+    assert.equal(repeat.user.coins, 1000);
     assert.equal(repeat.user.loginCount, 2);
     assert.equal(repeat.user.id, first.user.id);
     assert.equal(repeat.user.fullName, 'Aarav Patel');
